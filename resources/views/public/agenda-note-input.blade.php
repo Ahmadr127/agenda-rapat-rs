@@ -119,28 +119,28 @@
                                     <tr x-show="editingId === {{ $note->id }}">
                                         <td class="px-4 py-3.5 text-sm text-slate-400 font-medium">{{ $index + 1 }}</td>
                                         <td class="px-4 py-3.5">
-                                            <input type="text" name="topic" value="{{ old('topic', $note->topic) }}" required
+                                            <input type="text" name="topic" form="note-form-{{ $note->id }}" value="{{ old('topic', $note->topic) }}" required
                                                 class="block w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-800">
                                             @error('topic') <p class="text-rose-500 text-[11px] md:text-xs font-semibold mt-1.5">{{ $message }}</p> @enderror
                                         </td>
                                         <td class="px-4 py-3.5">
-                                            <textarea name="decision" rows="2" required
+                                            <textarea name="decision" form="note-form-{{ $note->id }}" rows="2" required
                                                 class="block w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-600 resize-y">{{ old('decision', $note->decision) }}</textarea>
                                             @error('decision') <p class="text-rose-500 text-[11px] md:text-xs font-semibold mt-1.5">{{ $message }}</p> @enderror
                                         </td>
                                         <td class="px-4 py-3.5">
-                                            <textarea name="remarks" rows="2"
+                                            <textarea name="remarks" form="note-form-{{ $note->id }}" rows="2"
                                                 class="block w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-600 resize-y">{{ old('remarks', $note->remarks) }}</textarea>
                                             @error('remarks') <p class="text-rose-500 text-[11px] md:text-xs font-semibold mt-1.5">{{ $message }}</p> @enderror
                                         </td>
                                         <td class="px-4 py-3.5">
-                                            <input type="text" name="pj" value="{{ old('pj', $note->pj) }}" required
+                                            <input type="text" name="pj" form="note-form-{{ $note->id }}" value="{{ old('pj', $note->pj) }}" required
                                                 class="block w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-700">
                                             @error('pj') <p class="text-rose-500 text-[11px] md:text-xs font-semibold mt-1.5">{{ $message }}</p> @enderror
                                         </td>
                                         <td class="px-4 py-3.5 text-sm text-slate-500 whitespace-nowrap">{{ $note->created_at->format('H:i') }}</td>
                                         <td class="px-4 py-3.5 text-right">
-                                            <form method="POST" data-note-id="{{ $note->id }}" action="{{ route('agenda.note.update', [$agenda, $note]) }}">
+                                            <form method="POST" id="note-form-{{ $note->id }}" data-note-id="{{ $note->id }}" action="{{ route('agenda.note.update', [$agenda, $note]) }}">
                                                 @csrf
                                                 @method('PUT')
                                                 <div class="flex items-center justify-end gap-2">
@@ -297,16 +297,54 @@
                         return;
                     }
 
+                    const row = form.closest('tr');
                     const data = new FormData(form);
+                    if (!data.has('_method')) {
+                        data.append('_method', 'PUT');
+                    }
+                    if (!data.has('_token')) {
+                        data.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+                    }
+
+                    // Input field berada di luar <form>, jadi ambil nilainya dari baris yang sedang diedit.
+                    if (row) {
+                        const topic = row.querySelector('input[name="topic"]');
+                        const decision = row.querySelector('textarea[name="decision"]');
+                        const remarks = row.querySelector('textarea[name="remarks"]');
+                        const pj = row.querySelector('input[name="pj"]');
+                        console.log('saveEdit row', row, {topic, decision, remarks, pj});
+                        if (topic) data.set('topic', topic.value);
+                        if (decision) data.set('decision', decision.value);
+                        if (remarks) data.set('remarks', remarks.value);
+                        if (pj) data.set('pj', pj.value);
+                    } else {
+                        console.log('saveEdit: row not found');
+                    }
+                    console.log('FormData entries', Array.from(data.entries()));
 
                     return fetch(form.action, {
                         method: 'POST',
                         body: data,
+                        credentials: 'same-origin',
                         headers: {
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                             'X-Requested-With': 'XMLHttpRequest',
                         },
-                    }).then(() => window.location.reload());
+                    }).then(async (response) => {
+                        if (!response.ok) {
+                            let detail = '';
+                            try {
+                                const json = await response.json();
+                                detail = Object.values(json.errors || {}).flat().join('\\n') || json.message || '';
+                            } catch (e) {
+                                try { detail = await response.text(); } catch (e2) {}
+                            }
+                            console.error('Update note failed', response.status, detail);
+                            alert('Gagal menyimpan perubahan notulensi (' + response.status + '):\\n' + (detail || 'Validasi gagal.'));
+                            return;
+                        }
+                        window.location.reload();
+                    });
                 },
             };
         }

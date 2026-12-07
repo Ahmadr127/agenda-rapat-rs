@@ -893,14 +893,19 @@
 
                     this.removingId = a.id;
                     try {
+                        // Web server produksi memblokir method DELETE langsung.
+                        // Gunakan POST + _method=DELETE (method spoofing Laravel).
+                        const form = new FormData();
+                        form.append('_method', 'DELETE');
+                        form.append('employee_id', a.id);
+
                         const response = await fetch(`/absen/${this.agendaId}/sign`, {
-                            method: 'DELETE',
+                            method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                                 'Accept': 'application/json',
                             },
-                            body: JSON.stringify({ employee_id: a.id }),
+                            body: form,
                         });
 
                         const data = await response.json();

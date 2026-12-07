@@ -724,12 +724,23 @@
                     async remove(id) {
                         if (!confirm('Hapus anggota ini?')) return;
                         try {
-                            await axios.delete('{{ url('admin/agendas/' . $agenda->id . '/external-members') }}/' + id, {
-                                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                            // Server produksi (Apache) menolak method DELETE/PUT langsung.
+                            // Gunakan POST + _method=DELETE agar Laravel tetap memproses
+                            // route DELETE tanpa diblokir web server.
+                            const fd = new FormData();
+                            fd.append('_method', 'DELETE');
+
+                            await axios.post('{{ url('admin/agendas/' . $agenda->id . '/external-members') }}/' + id, fd, {
+                                headers: {
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                                    'Accept': 'application/json',
+                                },
                             });
                             this.members = this.members.filter((m) => m.id !== id);
                         } catch (e) {
-                            alert('Gagal menghapus.');
+                            const message = e.response?.data?.message
+                                || (e.response?.status === 403 ? 'Anda tidak berhak menghapus anggota ini.' : 'Gagal menghapus.');
+                            alert(message);
                             console.error(e);
                         }
                     },

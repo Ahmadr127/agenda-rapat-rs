@@ -75,6 +75,10 @@ Route::middleware('auth')
             AgendaController::class,
             'searchTypes',
         ])->name('agendas.types.search');
+        Route::get('agendas/mine', [
+            AgendaController::class,
+            'mine',
+        ])->name('agendas.mine');
         Route::resource('agendas', AgendaController::class);
         Route::delete('agendas/{agenda}/attendees/{employee}', [
             AgendaController::class,

@@ -26,6 +26,73 @@ use setasign\Fpdi\Fpdi;
 
 class AgendaController extends Controller
 {
+    public function mine(Request $request)
+    {
+        Gate::authorize('agendas.mine');
+
+        $user = $request->user();
+        $employeeId = $user->employee?->id;
+
+        $q = trim((string) $request->input('q'));
+        $type = $request->input('type');
+        $roomId = $request->input('room_id');
+        $unitId = $request->input('unit_id');
+        $eventLeaderId = $request->input('event_leader_id');
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $operator = $this->searchOperator();
+        $perPage = (int) $request->input('per_page', 10);
+        if (! in_array($perPage, [10, 20, 50, 100], true)) {
+            $perPage = 10;
+        }
+
+        $agendas = Agenda::query()
+            ->with(['room', 'unit', 'eventLeader'])
+            ->withCount([
+                'employees',
+                'employees as signed_count' => fn ($query) => $query->whereNotNull(
+                    'agenda_employee.signature_image_path',
+                ),
+            ])
+            ->when($employeeId, function ($query) use ($employeeId) {
+                $query->where(function ($query) use ($employeeId) {
+                    $query->where('event_leader_id', $employeeId)
+                        ->orWhereHas('presenters', fn ($q) => $q->where('employees.id', $employeeId))
+                        ->orWhereHas('employees', fn ($q) => $q->where('employees.id', $employeeId));
+                });
+            }, function ($query) {
+                // Akun belum tertaut pegawai => tidak ada agenda "milik saya".
+                $query->whereRaw('1 = 0');
+            })
+            ->latest()
+            ->when($q !== '', function ($query) use ($q, $operator) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+                $query->where(function ($query) use ($like, $operator) {
+                    $query->where('title', $operator, $like)
+                        ->orWhere('description', $operator, $like);
+                });
+            })
+            ->when($type, fn ($query) => $query->where('type', $type))
+            ->when($roomId, fn ($query) => $query->where('room_id', $roomId))
+            ->when($unitId, fn ($query) => $query->where('unit_id', $unitId))
+            ->when($eventLeaderId, fn ($query) => $query->where('event_leader_id', $eventLeaderId))
+            ->when($dateFrom, fn ($query) => $query->whereDate('event_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($query) => $query->whereDate('event_date', '<=', $dateTo))
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $typeLabels = ['rapat' => 'Rapat', 'diklat' => 'Diklat', 'pelatihan' => 'Pelatihan'];
+        $typeLabel = $type ? ($typeLabels[$type] ?? null) : null;
+        $selectedRoom = $roomId ? Room::find($roomId) : null;
+        $selectedUnit = $unitId ? Unit::find($unitId) : null;
+        $selectedEventLeader = $eventLeaderId ? Employee::find($eventLeaderId) : null;
+
+        return view('admin.agendas.mine', compact(
+            'agendas', 'q', 'type', 'typeLabel', 'selectedRoom', 'selectedUnit',
+            'selectedEventLeader', 'dateFrom', 'dateTo', 'perPage'
+        ));
+    }
+
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Agenda::class);

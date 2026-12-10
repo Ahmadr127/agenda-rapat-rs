@@ -68,15 +68,30 @@
                 @can('agendas.manage')
                 <a href="{{ route('admin.agendas.index') }}"
                     class="group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200
-                              {{ request()->routeIs('admin.agendas.*') ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/70 hover:bg-white/10 hover:text-white' }}">
+                              {{ request()->routeIs('admin.agendas.*') && !request()->routeIs('admin.agendas.mine') ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/70 hover:bg-white/10 hover:text-white' }}">
                     <div
-                        class="w-9 h-9 rounded-xl {{ request()->routeIs('admin.agendas.*') ? 'bg-white/20' : 'bg-white/5 group-hover:bg-white/10' }} flex items-center justify-center flex-shrink-0 transition-colors">
+                        class="w-9 h-9 rounded-xl {{ request()->routeIs('admin.agendas.*') && !request()->routeIs('admin.agendas.mine') ? 'bg-white/20' : 'bg-white/5 group-hover:bg-white/10' }} flex items-center justify-center flex-shrink-0 transition-colors">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
                         </svg>
                     </div>
                     <span x-show="sidebarOpen" class="text-sm font-semibold">Agenda</span>
+                </a>
+                @endcan
+
+                {{-- Agenda Saya (permission: agendas.mine) --}}
+                @can('agendas.mine')
+                <a href="{{ route('admin.agendas.mine') }}"
+                    class="group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200
+                              {{ request()->routeIs('admin.agendas.mine') ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/70 hover:bg-white/10 hover:text-white' }}">
+                    <div
+                        class="w-9 h-9 rounded-xl {{ request()->routeIs('admin.agendas.mine') ? 'bg-white/20' : 'bg-white/5 group-hover:bg-white/10' }} flex items-center justify-center flex-shrink-0 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                        </svg>
+                    </div>
+                    <span x-show="sidebarOpen" class="text-sm font-semibold">Agenda Saya</span>
                 </a>
                 @endcan
 

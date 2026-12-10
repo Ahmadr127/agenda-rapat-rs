@@ -33,6 +33,7 @@ class RbacSeeder extends Seeder
             'bank-soals.manage',
             'agendas.manage',
             'agendas.manage-all',
+            'agendas.mine',
             'agendas.type-rapat',
             'agendas.type-diklat',
             'agendas.type-pelatihan',
@@ -43,6 +44,7 @@ class RbacSeeder extends Seeder
             'rooms.manage',
             'bank-soals.manage',
             'agendas.manage',
+            'agendas.mine',
             'agendas.type-rapat',
             'agendas.type-diklat',
             'agendas.type-pelatihan',
@@ -50,6 +52,7 @@ class RbacSeeder extends Seeder
         ],
         'Staff' => [
             'agendas.manage',
+            'agendas.mine',
             'agendas.type-rapat',
             'agendas.type-diklat',
             'agendas.type-pelatihan',
@@ -84,6 +87,32 @@ class RbacSeeder extends Seeder
         $this->migrateLegacyMasterPermission();
         $this->migrateLegacyRoles();
         $this->ensureAgendaTypePermissions();
+        $this->ensureAgendaMinePermission();
+    }
+
+    /**
+     * Backfill satu kali untuk database lama: permission `agendas.mine`
+     * (Agenda Saya) diperkenalkan setelah role kustom dibuat lewat UI.
+     * Setiap role yang sudah memegang `agendas.manage` diberi
+     * `agendas.mine` TANPA melepas izin lain, agar fitur "Agenda Saya"
+     * langsung tersedia di prod yang sudah punya data/role.
+     */
+    private function ensureAgendaMinePermission(): void
+    {
+        $mine = Permission::where('key', 'agendas.mine')->first();
+        $manage = Permission::where('key', 'agendas.manage')->first();
+
+        if (! $mine || ! $manage) {
+            return;
+        }
+
+        $roleIds = DB::table('permission_role')
+            ->where('permission_id', $manage->id)
+            ->pluck('role_id');
+
+        foreach (Role::whereIn('id', $roleIds)->get() as $role) {
+            $role->permissions()->syncWithoutDetaching([$mine->id]);
+        }
     }
 
     /**
@@ -151,6 +180,7 @@ class RbacSeeder extends Seeder
             $old->delete();
         }
     }
+
     /**
      * Migrasi satu kali: izin gabungan lama master.manage dipecah menjadi
      * units.manage + rooms.manage + bank-soals.manage pada role yang

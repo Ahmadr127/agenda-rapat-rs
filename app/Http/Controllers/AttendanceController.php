@@ -26,12 +26,10 @@ class AttendanceController extends Controller
 
         $signedEmployeeIds = $signedEmployees->pluck('id')->toArray();
 
-        // Bila agenda rapat sudah punya daftar anggota (hasil input
-        // admin), pencarian kehadiran hanya dari anggota tersebut.
-        // Agenda tanpa anggota berlaku terbuka untuk semua pegawai.
-        $allEmployees = $agenda->hasMemberRoster()
-            ? $agenda->employees()->with('unit')->orderBy('full_name')->get()
-            : Employee::with('unit')->orderBy('full_name')->get();
+        // Daftar pencarian absensi terbuka untuk semua pegawai.
+        // Anggota rapat (jika ada) tetap disimpan sebagai informasi,
+        // tetapi tidak membatasi siapa yang boleh menandatangani kehadiran.
+        $allEmployees = Employee::with('unit')->orderBy('full_name')->get();
 
         $employeesJson = $allEmployees->map(function ($e) use (
             $signedEmployeeIds,
@@ -117,18 +115,8 @@ class AttendanceController extends Controller
             'signature' => 'required|file|image|mimes:png,jpg,jpeg|max:2048',
         ]);
 
-        if ($agenda->hasMemberRoster()) {
-            $isMember = $agenda->employees()
-                ->where('employee_id', $request->employee_id)
-                ->exists();
-
-            if (! $isMember) {
-                return response()->json(
-                    ['message' => 'Anda bukan anggota rapat ini.'],
-                    403,
-                );
-            }
-        }
+        // Absensi tidak dikunci oleh roster anggota rapat.
+        // Semua pegawai boleh menandatangani kehadiran.
 
         $pivot = $agenda
             ->employees()

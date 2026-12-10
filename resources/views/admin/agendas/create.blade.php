@@ -277,7 +277,7 @@
                                     search-url="{{ route('admin.employees.search') }}"
                                     placeholder="Cari anggota rapat (user, jabatan, atau posisi)..."
                                 />
-                                <p class="text-xs text-gray-500 mt-2">Hanya anggota yang dipilih yang dapat menandatangani kehadiran. Roster kosong berarti semua pegawai dapat absen.</p>
+                                <p class="text-xs text-gray-500 mt-2">Daftar anggota rapat bersifat informasi/undangan. Semua pegawai tetap dapat menandatangani kehadiran.</p>
                                 @error('member_ids') <p class="text-rose-500 text-xs font-medium mt-2">{{ $message }}</p> @enderror
                             </div>
                         </div>

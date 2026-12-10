@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-xl font-extrabold text-gray-900 tracking-tight">Agenda Saya</h2>
-            <p class="text-sm text-gray-400 mt-0.5">Daftar agenda yang terkait dengan Anda</p>
+            <p class="text-sm text-gray-400 mt-0.5">Daftar agenda yang Anda buat</p>
         </div>
     </x-slot>
 
@@ -162,8 +162,8 @@
                     <div class="w-12 h-12 rounded-2xl bg-gray-50 flex items-center justify-center mx-auto mb-2">
                         <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
                     </div>
-                    <p class="text-sm text-black">Belum ada agenda untuk Anda</p>
-                    <p class="text-xs text-gray-400 mt-1">Agenda muncul bila Anda terdaftar sebagai pimpinan, pemateri, atau anggota rapat.</p>
+                    <p class="text-sm text-black">Belum ada agenda yang Anda buat</p>
+                    <p class="text-xs text-gray-400 mt-1">Agenda yang Anda buat akan muncul di sini.</p>
                 </td>
             </tr>
         @endforelse

@@ -31,7 +31,6 @@ class AgendaController extends Controller
         Gate::authorize('agendas.mine');
 
         $user = $request->user();
-        $employeeId = $user->employee?->id;
 
         $q = trim((string) $request->input('q'));
         $type = $request->input('type');
@@ -54,16 +53,7 @@ class AgendaController extends Controller
                     'agenda_employee.signature_image_path',
                 ),
             ])
-            ->when($employeeId, function ($query) use ($employeeId) {
-                $query->where(function ($query) use ($employeeId) {
-                    $query->where('event_leader_id', $employeeId)
-                        ->orWhereHas('presenters', fn ($q) => $q->where('employees.id', $employeeId))
-                        ->orWhereHas('employees', fn ($q) => $q->where('employees.id', $employeeId));
-                });
-            }, function ($query) {
-                // Akun belum tertaut pegawai => tidak ada agenda "milik saya".
-                $query->whereRaw('1 = 0');
-            })
+            ->where('created_by', $user->id)
             ->latest()
             ->when($q !== '', function ($query) use ($q, $operator) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
@@ -104,6 +94,7 @@ class AgendaController extends Controller
         $eventLeaderId = $request->input('event_leader_id');
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
+        $mine = $request->boolean('mine');
         $operator = $this->searchOperator();
         $perPage = (int) $request->input('per_page', 10);
         if (! in_array($perPage, [10, 20, 50, 100], true)) {
@@ -117,6 +108,7 @@ class AgendaController extends Controller
                     'agenda_employee.signature_image_path',
                 ),
             ])
+            ->when($mine, fn ($query) => $query->where('created_by', $request->user()->id))
             ->latest()
             ->when($q !== '', function ($query) use ($q, $operator) {
                 // Escape karakter wildcard LIKE agar pencarian nama
@@ -148,7 +140,7 @@ class AgendaController extends Controller
 
         return view('admin.agendas.index', compact(
             'agendas', 'q', 'type', 'typeLabel', 'selectedRoom', 'selectedUnit',
-            'selectedEventLeader', 'dateFrom', 'dateTo', 'perPage'
+            'selectedEventLeader', 'dateFrom', 'dateTo', 'perPage', 'mine'
         ));
     }
 
@@ -207,6 +199,7 @@ class AgendaController extends Controller
         $presenterIds = $this->extractPresenterIds($validated);
         $memberIds = $this->extractMemberIds($validated);
         $agendaData = $this->buildAgendaData($validated, $letters, null, $memberIds, true);
+        $agendaData['created_by'] = $request->user()->id;
 
         DB::transaction(function () use ($agendaData, $presenterIds, $memberIds, $request) {
             $agenda = Agenda::create($agendaData);

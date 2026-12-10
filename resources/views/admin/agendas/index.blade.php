@@ -91,6 +91,10 @@
                     />
                 </div>
                 <x-date-range-picker :date-from="$dateFrom" :date-to="$dateTo" />
+                <label class="inline-flex items-center gap-2 px-3 py-2 rounded-2xl border border-gray-200 bg-white text-sm text-gray-700 cursor-pointer select-none">
+                    <input type="checkbox" name="mine" value="1" @checked($mine ?? false) class="rounded border-gray-300 text-primary focus:ring-primary/20">
+                    <span class="font-semibold">Dibuat oleh saya</span>
+                </label>
             </div>
         </form>
     </div>

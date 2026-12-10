@@ -30,6 +30,7 @@ class Agenda extends Model
         'bank_soal_id',
         'scope',
         'has_members',
+        'created_by',
     ];
 
     protected function casts(): array
@@ -52,6 +53,11 @@ class Agenda extends Model
     public function eventLeader(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'event_leader_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function presenters(): BelongsToMany

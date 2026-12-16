@@ -130,17 +130,64 @@ class AgendaNoteCrudTest extends TestCase
         $this->assertDatabaseHas('agenda_notes', ['id' => $note->id]);
     }
 
-    public function test_note_crud_requires_update_permission(): void
+    public function test_note_crud_available_without_agendas_manage_permission(): void
     {
         $user = User::factory()->create();
         $user->roles()->detach();
         $agenda = $this->makeAgenda();
 
+        // Selama halaman detail agenda bisa diakses, notulensi bisa dikelola.
         $this->actingAs($user)
             ->post(route('admin.agendas.notes.store', $agenda), $this->notePayload())
-            ->assertForbidden();
+            ->assertRedirect(route('admin.agendas.show', $agenda));
 
-        $this->assertDatabaseCount('agenda_notes', 0);
+        $note = $agenda->notes()->firstOrFail();
+
+        $this->actingAs($user)
+            ->put(route('admin.agendas.notes.update', [$agenda, $note]), $this->notePayload(['topic' => 'Diubah']))
+            ->assertRedirect(route('admin.agendas.show', $agenda));
+
+        $this->assertDatabaseHas('agenda_notes', ['id' => $note->id, 'topic' => 'Diubah']);
+
+        $this->actingAs($user)
+            ->delete(route('admin.agendas.notes.destroy', [$agenda, $note]))
+            ->assertRedirect(route('admin.agendas.show', $agenda));
+
+        $this->assertDatabaseMissing('agenda_notes', ['id' => $note->id]);
+    }
+
+    public function test_note_crud_available_even_when_unit_differs(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->detach();
+
+        $otherUnit = Unit::factory()->create();
+        Employee::factory()->create(['user_id' => $user->id, 'unit_id' => $otherUnit->id]);
+
+        $agenda = $this->makeAgenda();
+
+        $this->actingAs($user)
+            ->post(route('admin.agendas.notes.store', $agenda), $this->notePayload())
+            ->assertRedirect(route('admin.agendas.show', $agenda));
+
+        $this->assertDatabaseCount('agenda_notes', 1);
+    }
+
+    public function test_note_crud_has_no_time_restriction(): void
+    {
+        $user = User::factory()->create();
+        $agenda = $this->makeAgenda();
+
+        // Agenda masa lalu dan masa depan sama-sama boleh dikelola dari admin.
+        foreach ([now()->subYear(), now()->addYear()] as $date) {
+            $agenda->update(['event_date' => $date]);
+
+            $this->actingAs($user)
+                ->post(route('admin.agendas.notes.store', $agenda), $this->notePayload(['topic' => 'Topik '.$date->year]))
+                ->assertRedirect(route('admin.agendas.show', $agenda));
+        }
+
+        $this->assertDatabaseCount('agenda_notes', 2);
     }
 
     public function test_show_page_shows_notulensi_section_with_forms(): void

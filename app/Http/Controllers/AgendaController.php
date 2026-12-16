@@ -1093,7 +1093,9 @@ class AgendaController extends Controller
 
     public function storeNote(Request $request, Agenda $agenda)
     {
-        Gate::authorize('update', $agenda);
+        // Notulensi boleh dikelola siapa pun yang dapat mengakses detail
+        // agenda — tanpa syarat permission agenda.manage, unit, maupun jam rapat.
+        Gate::authorize('view', $agenda);
 
         abort_unless($agenda->allowsNotes(), 403, 'Notulensi hanya berlaku untuk agenda rapat.');
 
@@ -1112,7 +1114,7 @@ class AgendaController extends Controller
 
     public function updateNote(Request $request, Agenda $agenda, AgendaNote $note)
     {
-        Gate::authorize('update', $agenda);
+        Gate::authorize('view', $agenda);
 
         abort_unless($note->agenda_id === $agenda->id, 404);
 
@@ -1131,7 +1133,7 @@ class AgendaController extends Controller
 
     public function destroyNote(Agenda $agenda, AgendaNote $note)
     {
-        Gate::authorize('update', $agenda);
+        Gate::authorize('view', $agenda);
 
         abort_unless($note->agenda_id === $agenda->id, 404);
 

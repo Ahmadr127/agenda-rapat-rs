@@ -1,4 +1,4 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
         <div class="flex items-center gap-2 text-sm">
             <a href="{{ route('admin.agendas.index') }}"
@@ -11,7 +11,7 @@
     </x-slot>
 
     <div class="space-y-6"
-        x-data="{ showImageModal: false, imageUrl: '', currentImageIndex: 0, editingNoteId: null }">
+        x-data="{ showImageModal: false, imageUrl: '', currentImageIndex: 0 }">
 
         {{-- ===== HEADER CARD ===== --}}
         <div class="bg-white rounded-3xl border border-gray-100 overflow-hidden">
@@ -70,7 +70,7 @@
                             <span class="text-[11px] font-semibold text-secondary uppercase bg-secondary/10 px-2 py-0.5 rounded-lg">Waktu</span>
                         </div>
                         <p class="text-sm font-bold text-gray-800">
-                            {{ \Carbon\Carbon::parse($agenda->event_time)->format('H:i') }}@if($agenda->event_end_time) – {{ \Carbon\Carbon::parse($agenda->event_end_time)->format('H:i') }}@endif WIB
+                            {{ \Carbon\Carbon::parse($agenda->event_time)->format('H:i') }}@if($agenda->event_end_time) â€“ {{ \Carbon\Carbon::parse($agenda->event_end_time)->format('H:i') }}@endif WIB
                         </p>
                     </div>
                     <div class="p-4 rounded-2xl border border-gray-100 bg-violet-50/50">
@@ -486,115 +486,7 @@
 
         {{-- ===== MEETING MINUTES (NOTES) SECTION ===== --}}
         @if($agenda->allowsNotes())
-            <div class="bg-white rounded-3xl border border-gray-100 overflow-hidden">
-                <div class="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
-                    <div>
-                        <h3 class="text-base font-bold text-gray-900">Notulensi Rapat</h3>
-                        <p class="text-sm text-gray-400 mt-0.5">{{ $agenda->notes->count() }} catatan pembahasan</p>
-                    </div>
-                    <span
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 text-xs font-bold text-primary">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                        </svg>
-                        {{ $agenda->notes->count() }} Catatan
-                    </span>
-                </div>
-                @if($agenda->notes->count() > 0)
-                    <div class="px-8 py-6 overflow-x-auto">
-                        <div class="overflow-hidden rounded-2xl border border-gray-100 shadow-sm">
-                            <table class="min-w-full">
-                                <thead class="bg-primary-700 text-white">
-                                    <tr>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider w-12">
-                                        No</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Topik</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Pembahasan</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Kesimpulan</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        PJ</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Tanggal</th>
-                                    <th
-                                        class="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider">
-                                        Aksi</th>
-                                </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                @foreach($agenda->notes as $index => $note)
-                                    <tr class="transition-colors hover:bg-primary-50/40 {{ $index % 2 === 0 ? 'bg-white' : 'bg-slate-50' }}">
-                                        <td class="px-6 py-3.5 text-sm text-gray-400 font-medium">{{ $index + 1 }}</td>
-                                        <td class="px-6 py-3.5 text-sm font-semibold text-gray-800">{{ $note->topic }}</td>
-                                        <td class="px-6 py-3.5 text-sm text-gray-500">{{ $note->decision }}</td>
-                                        <td class="px-6 py-3.5 text-sm text-gray-500">{{ $note->remarks ?? '—' }}</td>
-                                        <td class="px-6 py-3.5 text-sm text-gray-500">{{ $note->pj ?? '—' }}</td>
-                                        <td class="px-6 py-3.5 text-sm text-gray-500 whitespace-nowrap">
-                                            {{ $note->created_at->format('H:i') }}</td>
-                                        <td class="px-6 py-3.5 text-center">
-                                            <button type="button" @click="editingNoteId = {{ $note->id }}"
-                                                class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                                Edit
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    <tr x-if="editingNoteId === {{ $note->id }}" x-cloak>
-                                        <td class="px-6 py-3.5 text-sm text-gray-400 font-medium">{{ $index + 1 }}</td>
-                                        <td class="px-6 py-3.5">
-                                            <input type="text" name="topic" value="{{ old('topic', $note->topic) }}" class="block w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-800">
-                                            @error('topic') <p class="text-rose-500 text-xs font-medium mt-1">{{ $message }}</p> @enderror
-                                        </td>
-                                        <td class="px-6 py-3.5">
-                                            <textarea name="decision" rows="2" class="block w-full px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-500">{{ old('decision', $note->decision) }}</textarea>
-                                            @error('decision') <p class="text-rose-500 text-xs font-medium mt-1">{{ $message }}</p> @enderror
-                                        </td>
-                                        <td class="px-6 py-3.5">
-                                            <textarea name="remarks" rows="2" class="block w-full px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-500">{{ old('remarks', $note->remarks) }}</textarea>
-                                            @error('remarks') <p class="text-rose-500 text-xs font-medium mt-1">{{ $message }}</p> @enderror
-                                        </td>
-                                        <td class="px-6 py-3.5">
-                                            <input type="text" name="pj" value="{{ old('pj', $note->pj) }}" class="block w-full px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-500">
-                                            @error('pj') <p class="text-rose-500 text-xs font-medium mt-1">{{ $message }}</p> @enderror
-                                        </td>
-                                        <td class="px-6 py-3.5 text-sm text-gray-500 whitespace-nowrap">
-                                            {{ $note->created_at->format('H:i') }}</td>
-                                        <td class="px-6 py-3.5 text-center">
-                                            <form action="{{ route('admin.agendas.notes.update', [$agenda, $note]) }}" method="POST" class="inline">
-                                                @csrf
-                                                @method('PUT')
-                                                <button type="submit" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-md shadow-primary/20 hover:bg-primary-700 transition-all">Simpan</button>
-                                                <button type="button" @click="editingNoteId = null" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-gray-100 text-gray-600 text-xs font-bold hover:bg-gray-200 transition-colors">Batal</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @else
-                    <div class="text-center py-12">
-                        <div class="w-14 h-14 rounded-2xl bg-gray-50 flex items-center justify-center mx-auto mb-3">
-                            <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                            </svg>
-                        </div>
-                        <p class="text-sm text-gray-400">Belum ada catatan notulensi</p>
-                    </div>
-                @endif
-            </div>
+            <x-agenda-notes-section :agenda="$agenda" store-route="admin.agendas.notes.store" update-route="admin.agendas.notes.update" destroy-route="admin.agendas.notes.destroy" />
         @endif
 
         {{-- ===== EXTERNAL MEMBERS SECTION ===== --}}
@@ -654,16 +546,16 @@
                                 <tr>
                                     <td class="px-4 py-3 text-sm text-slate-400" x-text="idx + 1"></td>
                                     <td class="px-4 py-3 text-sm font-semibold text-slate-900" x-text="m.name"></td>
-                                    <td class="px-4 py-3 text-sm text-slate-600" x-text="m.organization || '—'"></td>
+                                    <td class="px-4 py-3 text-sm text-slate-600" x-text="m.organization || 'â€”'"></td>
                                     <td class="px-4 py-3">
                                         <template x-if="m.signature_url">
                                             <img :src="m.signature_url" alt="TTD" class="h-10 rounded border border-slate-200" />
                                         </template>
                                         <template x-if="!m.signature_url">
-                                            <span class="text-xs text-slate-400">—</span>
+                                            <span class="text-xs text-slate-400">â€”</span>
                                         </template>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-slate-500 whitespace-nowrap" x-text="m.created_at || '—'"></td>
+                                    <td class="px-4 py-3 text-sm text-slate-500 whitespace-nowrap" x-text="m.created_at || 'â€”'"></td>
                                     <td class="px-4 py-3 text-right">
                                         <button type="button" @click="remove(m.id)"
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] md:text-[11px] font-bold text-slate-400 hover:text-red-500 hover:bg-red-50 transition cursor-pointer">

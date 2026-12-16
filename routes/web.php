@@ -104,10 +104,18 @@ Route::middleware('auth')
             AgendaExternalMemberController::class,
             'destroy',
         ])->name('agendas.external-members.destroy');
+        Route::post('agendas/{agenda}/notes', [
+            AgendaController::class,
+            'storeNote',
+        ])->name('agendas.notes.store');
         Route::put('agendas/{agenda}/notes/{note}', [
             AgendaController::class,
             'updateNote',
         ])->name('agendas.notes.update');
+        Route::delete('agendas/{agenda}/notes/{note}', [
+            AgendaController::class,
+            'destroyNote',
+        ])->name('agendas.notes.destroy');
         Route::get('agendas/{agenda}/invitation-letter', [
             AgendaController::class,
             'invitationLetter',

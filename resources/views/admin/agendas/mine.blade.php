@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-xl font-extrabold text-gray-900 tracking-tight">Agenda Saya</h2>
-            <p class="text-sm text-gray-400 mt-0.5">Daftar agenda yang Anda buat</p>
+            <p class="text-sm text-gray-400 mt-0.5">Agenda yang Anda buat dan yang Anda hadiri</p>
         </div>
     </x-slot>
 
@@ -47,6 +47,13 @@
                 </div>
             </div>
             <div class="flex flex-wrap gap-3">
+                <div class="w-44">
+                    <select name="relation" onchange="this.form.submit()" class="block w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm text-gray-900 transition duration-200 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
+                        <option value="" @selected(! $relation)>Semua Agenda</option>
+                        <option value="created" @selected($relation === 'created')>Saya Buat</option>
+                        <option value="attended" @selected($relation === 'attended')>Saya Hadiri</option>
+                    </select>
+                </div>
                 <div class="w-40">
                     <x-searchable-select
                         name="type"
@@ -103,6 +110,7 @@
             <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider">Unit</th>
             <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider">Pimpinan Agenda</th>
             <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider">Tipe</th>
+            <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider">Hubungan</th>
             <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider">Kehadiran</th>
             <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wider">Aksi</th>
         </x-slot>
@@ -142,6 +150,19 @@
                     @endphp
                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold {{ $typeBadge }}">{{ ucfirst($agenda->type) }}</span>
                 </td>
+                <td class="px-3 py-2">
+                    <div class="flex flex-wrap items-center gap-1">
+                        @if($agenda->created_by === auth()->id())
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-600">Saya Buat</span>
+                        @endif
+                        @if($agenda->my_attendance)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-600">Saya Hadiri</span>
+                        @endif
+                        @if($agenda->created_by !== auth()->id() && ! $agenda->my_attendance)
+                            <span class="text-xs text-gray-400">-</span>
+                        @endif
+                    </div>
+                </td>
                 <td class="px-3 py-2" title="{{ $attendSigned }} sudah absen dari {{ $attendTotal }} peserta">
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold {{ $attendPill }}">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -158,12 +179,12 @@
             </tr>
         @empty
             <tr>
-                <td colspan="11" class="px-3 py-8 text-center">
+                <td colspan="12" class="px-3 py-8 text-center">
                     <div class="w-12 h-12 rounded-2xl bg-gray-50 flex items-center justify-center mx-auto mb-2">
                         <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
                     </div>
-                    <p class="text-sm text-black">Belum ada agenda yang Anda buat</p>
-                    <p class="text-xs text-gray-400 mt-1">Agenda yang Anda buat akan muncul di sini.</p>
+                    <p class="text-sm text-black">Belum ada agenda untuk Anda</p>
+                    <p class="text-xs text-gray-400 mt-1">Agenda yang Anda buat atau hadiri akan muncul di sini.</p>
                 </td>
             </tr>
         @endforelse

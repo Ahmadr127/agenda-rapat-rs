@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Models\Unit;
 use App\Services\AttendanceService;
 use App\Services\InvitationLetterService;
+use App\Support\AgendaNote as AgendaNoteRules;
 use App\Support\AgendaScope;
 use App\Support\AgendaTypeAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -31,6 +32,11 @@ class AgendaController extends Controller
         Gate::authorize('agendas.mine');
 
         $user = $request->user();
+        $employeeId = $user->employee?->id;
+        $relation = $request->input('relation');
+        if (! in_array($relation, ['created', 'attended'], true)) {
+            $relation = null;
+        }
 
         $q = trim((string) $request->input('q'));
         $type = $request->input('type');
@@ -45,6 +51,15 @@ class AgendaController extends Controller
             $perPage = 10;
         }
 
+        // Agenda "saya" = agenda yang saya buat ATAU yang saya hadiri
+        // (tercatat pada pivot absensi dengan tanda tangan).
+        $attendedScope = function ($query) use ($employeeId) {
+            $query->whereHas('employees', function ($query) use ($employeeId) {
+                $query->where('employees.id', $employeeId)
+                    ->whereNotNull('agenda_employee.signature_image_path');
+            });
+        };
+
         $agendas = Agenda::query()
             ->with(['room', 'unit', 'eventLeader'])
             ->withCount([
@@ -53,7 +68,34 @@ class AgendaController extends Controller
                     'agenda_employee.signature_image_path',
                 ),
             ])
-            ->where('created_by', $user->id)
+            ->when(
+                $employeeId,
+                fn ($query) => $query->withExists([
+                    'employees as my_attendance' => fn ($query) => $query
+                        ->where('employees.id', $employeeId)
+                        ->whereNotNull('agenda_employee.signature_image_path'),
+                ]),
+            )
+            ->when(
+                $relation === 'created',
+                fn ($query) => $query->where('created_by', $user->id),
+            )
+            ->when(
+                $relation === 'attended',
+                fn ($query) => $employeeId
+                    ? $attendedScope($query)
+                    : $query->whereRaw('1 = 0'),
+            )
+            ->when(
+                $relation === null,
+                fn ($query) => $query->where(function ($query) use ($user, $employeeId, $attendedScope) {
+                    $query->where('created_by', $user->id);
+
+                    if ($employeeId) {
+                        $query->orWhere($attendedScope);
+                    }
+                }),
+            )
             ->latest()
             ->when($q !== '', function ($query) use ($q, $operator) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
@@ -79,7 +121,7 @@ class AgendaController extends Controller
 
         return view('admin.agendas.mine', compact(
             'agendas', 'q', 'type', 'typeLabel', 'selectedRoom', 'selectedUnit',
-            'selectedEventLeader', 'dateFrom', 'dateTo', 'perPage'
+            'selectedEventLeader', 'dateFrom', 'dateTo', 'perPage', 'relation'
         ));
     }
 
@@ -1049,6 +1091,25 @@ class AgendaController extends Controller
         $agenda->update(['has_members' => true]);
     }
 
+    public function storeNote(Request $request, Agenda $agenda)
+    {
+        Gate::authorize('update', $agenda);
+
+        abort_unless($agenda->allowsNotes(), 403, 'Notulensi hanya berlaku untuk agenda rapat.');
+
+        $agenda->notes()->create(
+            $request->validate(
+                AgendaNoteRules::rules(),
+                AgendaNoteRules::messages(),
+                AgendaNoteRules::attributes(),
+            ),
+        );
+
+        return redirect()
+            ->route('admin.agendas.show', $agenda)
+            ->with('success', 'Notulensi berhasil ditambahkan.');
+    }
+
     public function updateNote(Request $request, Agenda $agenda, AgendaNote $note)
     {
         Gate::authorize('update', $agenda);
@@ -1057,15 +1118,28 @@ class AgendaController extends Controller
 
         $note->update(
             $request->validate(
-                AgendaNote::rules(),
-                AgendaNote::messages(),
-                AgendaNote::attributes(),
+                AgendaNoteRules::rules(),
+                AgendaNoteRules::messages(),
+                AgendaNoteRules::attributes(),
             ),
         );
 
         return redirect()
             ->route('admin.agendas.show', $agenda)
             ->with('success', 'Notulensi berhasil diperbarui.');
+    }
+
+    public function destroyNote(Agenda $agenda, AgendaNote $note)
+    {
+        Gate::authorize('update', $agenda);
+
+        abort_unless($note->agenda_id === $agenda->id, 404);
+
+        $note->delete();
+
+        return redirect()
+            ->route('admin.agendas.show', $agenda)
+            ->with('success', 'Notulensi berhasil dihapus.');
     }
 
     private function storeAgendaFiles(

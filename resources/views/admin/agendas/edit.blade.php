@@ -1,4 +1,4 @@
-@php
+﻿@php
     $presenterSelections = old('presenter_ids', isset($agenda->presenters) ? $agenda->presenters->pluck('id')->values()->all() : []);
     $presenterSelections = array_values(array_filter((array) $presenterSelections, fn ($id) => $id !== null && $id !== ''));
     $presenterLabels = old('presenter_ids') ? [] : (isset($agenda->presenters) ? $agenda->presenters->pluck('full_name')->values()->all() : []);
@@ -250,9 +250,10 @@
                         <div x-show="type === 'rapat'" x-transition class="pb-4 border-b border-gray-100">
                             <div class="rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 px-4 py-4">
                                 <p class="text-sm font-semibold text-gray-700">Catatan Tipe Rapat</p>
-                                <p class="text-xs text-gray-500 mt-1">Tipe rapat tidak menampilkan pemateri, template bank soal, atau pukul selesai. Notulensi dikelola setelah agenda berjalan.</p>
+                                <p class="text-xs text-gray-500 mt-1">Tipe rapat tidak menampilkan pemateri, template bank soal, atau pukul selesai. Notulensi dikelola dari halaman detail agenda.</p>
                             </div>
                         </div>
+
 
                         <div x-show="type === 'rapat'" x-transition class="pb-4 border-b border-primary-100">
                             <h4 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -374,7 +375,7 @@
                                     }
                                     if (file.size > MAX_BYTES) {
                                         var mb = (file.size / 1048576).toFixed(2);
-                                        err.textContent = 'File terlalu besar (' + mb + ' MB). Maksimal 2 MB — pilih file yang lebih kecil.';
+                                        err.textContent = 'File terlalu besar (' + mb + ' MB). Maksimal 2 MB â€” pilih file yang lebih kecil.';
                                         err.classList.remove('hidden');
                                         input.value = '';
                                     } else {

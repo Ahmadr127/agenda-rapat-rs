@@ -205,6 +205,31 @@ class AgendaNoteCrudTest extends TestCase
         $response->assertSee(route('admin.agendas.notes.store', $agenda), false);
     }
 
+    public function test_show_page_renders_notulensi_form_for_user_without_any_role(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->detach();
+        $agenda = $this->makeAgenda();
+
+        $response = $this->actingAs($user)->get(route('admin.agendas.show', $agenda));
+
+        $response->assertOk();
+        $response->assertSee('Tambah Notulensi');
+        $response->assertSee(route('admin.agendas.notes.store', $agenda), false);
+    }
+
+    public function test_show_page_hides_notulensi_section_for_non_rapat(): void
+    {
+        $user = User::factory()->create();
+        $agenda = $this->makeAgenda('diklat');
+
+        $response = $this->actingAs($user)->get(route('admin.agendas.show', $agenda));
+
+        $response->assertOk();
+        $response->assertDontSee('Tambah Notulensi');
+        $response->assertDontSee(route('admin.agendas.notes.store', $agenda), false);
+    }
+
     public function test_edit_page_does_not_contain_notulensi_section(): void
     {
         $user = User::factory()->create();

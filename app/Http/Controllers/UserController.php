@@ -65,11 +65,21 @@ class UserController extends Controller
     {
         Gate::authorize('create', User::class);
 
+        // User yang pernah dihapus (soft delete) dipulihkan bila dibuat ulang,
+        // bukan gagal validasi "username/email has already been taken".
+        $trashedUser = null;
+        if ($request->filled('username')) {
+            $trashedUser = User::onlyTrashed()->where('username', $request->username)->first();
+        }
+        if (! $trashedUser && $request->filled('email')) {
+            $trashedUser = User::onlyTrashed()->where('email', $request->email)->first();
+        }
+
         $validated = $request->validate([
             'employee_id' => ['required', 'exists:employees,id'],
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'lowercase', 'max:255', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'username')],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')],
+            'username' => ['required', 'string', 'lowercase', 'max:255', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($trashedUser?->id)],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($trashedUser?->id)],
             'password' => ['nullable', 'confirmed', Password::min(6)],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
@@ -79,27 +89,44 @@ class UserController extends Controller
 
         $employee = Employee::findOrFail($validated['employee_id']);
 
-        if ($employee->user_id) {
+        // Pegawai yang sudah punya akun aktif tetap ditolak; akun yang dipulihkan
+        // (trashed) yang menunjuk ke pegawai terpilih diteruskan sebagai restore.
+        if ($employee->user_id && ! $trashedUser) {
+            return back()->withInput()->withErrors(['employee_id' => 'Pegawai ini sudah memiliki akun.']);
+        }
+        if ($employee->user_id && $trashedUser && (int) $employee->user_id !== (int) $trashedUser->id) {
             return back()->withInput()->withErrors(['employee_id' => 'Pegawai ini sudah memiliki akun.']);
         }
 
-        DB::transaction(function () use ($validated, $employee, $request, $signatures) {
-            $user = User::create([
+        DB::transaction(function () use ($validated, $employee, $request, $signatures, $trashedUser) {
+            $data = [
                 'name' => $validated['name'],
                 'username' => $validated['username'],
                 'email' => $validated['email'],
-                'password' => Hash::make($validated['password'] ?? 'rsazra2026'),
-                'signature_path' => $signatures->resolveOfficialSignature($request, null, 'user-signatures'),
-            ]);
+                'password' => Hash::make($validated['password'] ?? ($trashedUser ? \Illuminate\Support\Str::random(32) : 'rsazra2026')),
+                'signature_path' => $signatures->resolveOfficialSignature($request, $trashedUser?->signature_path, 'user-signatures'),
+            ];
+
+            if ($trashedUser) {
+                $trashedUser->restore();
+                $trashedUser->update($data);
+                $user = $trashedUser;
+            } else {
+                $user = User::create($data);
+            }
 
             $user->roles()->sync($validated['role_ids'] ?? []);
 
             $employee->update(['user_id' => $user->id]);
         });
 
+        $message = $trashedUser
+            ? "Akun \"{$validated['name']}\" yang sebelumnya dihapus telah dipulihkan."
+            : "Akun \"{$validated['name']}\" berhasil dibuat.";
+
         return redirect()
             ->route('admin.users.index')
-            ->with('success', "Akun \"{$validated['name']}\" berhasil dibuat.");
+            ->with('success', $message);
     }
 
     public function edit(User $user): View

@@ -101,6 +101,12 @@
             {{-- Session Status --}}
             <x-auth-session-status class="mb-6" :status="session('status')" />
 
+            @error('sso')
+                <div class="mb-5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-2xl px-4 py-3">
+                    {{ $message }}
+                </div>
+            @enderror
+
             <form method="POST" action="{{ route('login') }}">
                 @csrf
 
@@ -151,6 +157,17 @@
                     Masuk
                 </button>
             </form>
+
+            {{-- SSO Button --}}
+            <div class="relative flex items-center justify-center mt-6 mb-4">
+                <span class="absolute inset-x-0 h-px bg-gray-200"></span>
+                <span class="relative bg-white px-4 text-sm text-gray-400">atau masuk dengan</span>
+            </div>
+            <a href="{{ route('auth.sso.redirect') }}"
+               class="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl border-2 border-primary text-primary text-sm font-bold hover:bg-primary-50 active:scale-[0.98] transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2">
+                <i class="fas fa-shield-alt text-primary-600"></i>
+                Login via SSO
+            </a>
 
             {{-- Register link --}}
 

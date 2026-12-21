@@ -169,6 +169,20 @@ class SsoRestoreRolesCommand extends Command
         return self::SUCCESS;
     }
 
+    protected function defaultMapPath(): string
+    {
+        foreach ([
+            database_path('data/sso-restore-roles.csv'),
+            storage_path('app/sso-restore-roles.csv'),
+        ] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return '';
+    }
+
     /**
      * Petakan baris CSV ke user lokal.
      *

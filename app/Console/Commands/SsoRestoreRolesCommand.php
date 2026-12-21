@@ -37,11 +37,12 @@ class SsoRestoreRolesCommand extends Command
 
     public function handle(): int
     {
-        $path = (string) ($this->option('file') ?: storage_path('app/sso-restore-roles.csv'));
+        $path = (string) ($this->option('file') ?: $this->defaultMapPath());
 
-        if (! is_file($path)) {
-            $this->components->error("File peta role tidak ditemukan: {$path}");
-            $this->line('  Buat dari dump prod pre-SSO, atau salin file restore_roles_agenda_rapat.csv ke path di atas.');
+        if ($path === '' || ! is_file($path)) {
+            $this->components->error('File peta role tidak ditemukan: '.($path === '' ? '(tidak ada kandidat)' : $path));
+            $this->line('  Kandidat yang dicari: database/data/sso-restore-roles.csv, storage/app/sso-restore-roles.csv');
+            $this->line('  Atau sebutkan path-nya lewat --file=/path/ke/restore_roles_agenda_rapat.csv.');
 
             return self::FAILURE;
         }

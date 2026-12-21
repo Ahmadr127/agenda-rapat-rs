@@ -105,22 +105,9 @@ $ssoCallback = function (Request $request) {
         $attributes['password'] = $ssoUser['password']; // hash dari SSO
     }
 
-    // Role: nama role SSO -> alias user=Staff -> SSO_DEFAULT_ROLE -> role lokal yang sudah ada.
-    $roleId = null;
-    $candidates = array_filter([
-        $ssoUser['role']['name'] ?? null,
-        strtolower((string) ($ssoUser['role']['name'] ?? '')) === 'user' ? Role::SYSTEM_STAFF : null,
-        config('services.sso.default_role'),
-    ]);
-    foreach ($candidates as $candidate) {
-        $role = Role::whereRaw('LOWER(name) = ?', [strtolower((string) $candidate)])->first();
-        if ($role) {
-            $roleId = $role->id;
-            break;
-        }
-    }
-    $roleId ??= $localUser?->roles->first()?->id;
-
+    // Role TIDAK diambil dari SSO: role dikelola lokal oleh Agenda (K1).
+    // User lama mempertahankan role-nya; user baru / belum punya role mendapat
+    // role default lokal (SSO_DEFAULT_ROLE).
     if ($localUser) {
         if ($localUser->trashed()) {
             $localUser->restore();
@@ -131,8 +118,15 @@ $ssoCallback = function (Request $request) {
         $localUser = User::create($attributes);
     }
 
-    if ($roleId) {
-        $localUser->roles()->sync([$roleId]);
+    if ($localUser->roles()->doesntExist()) {
+        $defaultRoleName = config('services.sso.default_role');
+        $defaultRole = null;
+        if (is_string($defaultRoleName) && trim($defaultRoleName) !== '') {
+            $defaultRole = Role::whereRaw('LOWER(name) = ?', [strtolower(trim($defaultRoleName))])->first();
+        }
+        if ($defaultRole) {
+            $localUser->roles()->sync([$defaultRole->id]);
+        }
     }
 
     // Unit: /api/user hanya memberi {id, name, type} (id SSO != id lokal) -> resolve by name, simpan di employee.
@@ -143,12 +137,13 @@ $ssoCallback = function (Request $request) {
             $employee = $localUser->employee;
             if (! $employee) {
                 // employees: nip, full_name, job_position, structural_role, profession, unit_id semua NOT NULL.
+                // Role SSO TIDAK dipakai untuk job_position/structural_role (K1).
                 Employee::create([
                     'user_id' => $localUser->id,
                     'nip' => $ssoUser['nik'],
                     'full_name' => $localUser->name,
-                    'job_position' => $ssoUser['role']['display_name'] ?? $ssoUser['role']['name'] ?? '-',
-                    'structural_role' => $ssoUser['role']['name'] ?? '-',
+                    'job_position' => '-',
+                    'structural_role' => '-',
                     'profession' => '-',
                     'unit_id' => $unit->id,
                 ]);

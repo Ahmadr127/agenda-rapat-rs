@@ -253,6 +253,7 @@ class SsoSyncCommand extends Command
             $local = $employee?->user;
         }
         $local ??= ! empty($remote['email']) ? User::withTrashed()->where('email', $remote['email'])->first() : null;
+        $local ??= ! empty($remote['username']) ? User::withTrashed()->where('username', $remote['username'])->first() : null;
 
         $remoteVersion = (int) ($remote['sync_version'] ?? 0);
         if ($local && $local->sso_sync_version !== null && (int) $local->sso_sync_version >= $remoteVersion && (int) $local->sso_id === (int) $ssoId) {
@@ -290,6 +291,28 @@ class SsoSyncCommand extends Command
         if (! $local) {
             if (! empty($remote['deleted_at'])) {
                 return false;
+            }
+
+            // Cegah bentrok unique (username/email) bila ada user lokal yang belum ter-link.
+            $conflict = User::withTrashed()->where('username', $attributes['username'])->first();
+            $conflict ??= ! empty($attributes['email']) ? User::withTrashed()->where('email', $attributes['email'])->first() : null;
+            if ($conflict && (empty($conflict->sso_id) || (int) $conflict->sso_id === (int) $ssoId)) {
+                $local = $conflict;
+                $local->fill($attributes);
+                if ($local->trashed()) {
+                    $local->restore();
+                }
+                $local->saveQuietly();
+                $roleId ??= $this->resolveLocalRoleId(null, null);
+                if ($roleId) {
+                    $local->roles()->sync([$roleId]);
+                }
+                $this->syncEmployeeUnit($local, $remote);
+                return true;
+            }
+            if ($conflict) {
+                // Username/email bentrok dengan user SSO lain: buat username unik.
+                $attributes['username'] = $attributes['username'] . '_sso_' . $ssoId;
             }
 
             $attributes['password'] = $attributes['password'] ?? bcrypt(Str::random(32));

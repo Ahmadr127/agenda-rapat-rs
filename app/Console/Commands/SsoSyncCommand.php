@@ -28,11 +28,6 @@ class SsoSyncCommand extends Command
 
     protected $description = 'Sinkronisasi user dua arah dengan SSO (POST /api/sync/reconcile)';
 
-    /** Nama role SSO yang dikenal (slug). Role lokal lain dipetakan lewat mapRoleForSso(). */
-    protected const SSO_ROLE_NAMES = [
-        'admin', 'user', 'manager', 'staff', 'direktur', 'hospital_director', 'presiden_komisaris', 'kepala',
-    ];
-
     /** Identifier unit SSO yang dikenal (code & name di main-sso, huruf besar). */
     protected const SSO_UNIT_IDENTIFIERS = [
         'MUTU', 'PENMED', 'PENUNJANG MEDIK', 'SDM', 'DIR', 'DIREKTUR', 'PTASP', 'PT. ASP',
@@ -116,6 +111,7 @@ class SsoSyncCommand extends Command
         $results = $body['results'] ?? [];
         $conflicts = 0;
         $failedAt = [];
+        $deferred = [];
 
         foreach ($results as $index => $result) {
             $local = $locals[$index] ?? null;
@@ -124,8 +120,17 @@ class SsoSyncCommand extends Command
             if ($status === 'conflict') {
                 $conflicts++;
                 Log::warning('sso:sync konflik', ['index' => $index, 'result' => $result]);
-                if ($local) {
-                    $failedAt[] = $local->updated_at;
+
+                // Konflik sudah tercatat di SSO (satu baris per client+user, di-dedupe
+                // di server). JANGAN ubah data lokal maupun sso_sync_version di sini:
+                // keputusan ada di admin SSO. Setelah diputuskan, versi server naik
+                // dan snapshot hasil resolusi ikut ditarik pada siklus berikutnya.
+                //
+                // User yang konflik juga DIKECUALIKAN dari pull di bawah: kalau tidak,
+                // snapshot server akan menimpa perubahan lokal yang justru sedang
+                // dipersengketakan sebelum admin memutuskan.
+                if ($local && $local->sso_id) {
+                    $deferred[(int) $local->sso_id] = true;
                 }
                 continue;
             }
@@ -153,6 +158,12 @@ class SsoSyncCommand extends Command
 
         $applied = 0;
         foreach (($body['data'] ?? []) as $remote) {
+            // User yang push-nya berkonflik tidak boleh ditimpa snapshot server
+            // sebelum admin memutuskan resolusi di SSO.
+            if (isset($deferred[(int) ($remote['sso_id'] ?? 0)])) {
+                continue;
+            }
+
             if ($this->applyRemoteUser($remote)) {
                 $applied++;
             }
@@ -233,7 +244,7 @@ class SsoSyncCommand extends Command
                 'username' => $user->username ?: $user->email,
                 'email' => $user->email,
                 // Password sengaja tidak dipush (SSO = source of truth untuk password).
-                'role' => $this->mapRoleForSso($user->roles->first()?->name),
+                // Role sengaja tidak dipush: role dikelola lokal oleh Agenda.
                 'organization_unit' => $this->mapOrganizationUnitForSso($user->employee?->unit?->name),
             ],
         ];
@@ -284,9 +295,7 @@ class SsoSyncCommand extends Command
             $attributes['email_verified_at'] = now();
         }
 
-        $roleId = array_key_exists('role', $remote)
-            ? $this->resolveLocalRoleId($remote['role']['name'] ?? null, $local?->roles->first()?->id)
-            : null;
+        $roleId = null;
 
         if (! $local) {
             if (! empty($remote['deleted_at'])) {
@@ -303,9 +312,12 @@ class SsoSyncCommand extends Command
                     $local->restore();
                 }
                 $local->saveQuietly();
-                $roleId ??= $this->resolveLocalRoleId(null, null);
-                if ($roleId) {
-                    $local->roles()->sync([$roleId]);
+                // Role user lama dipertahankan; user tanpa role mendapat role default lokal.
+                if ($local->roles()->doesntExist()) {
+                    $roleId = $this->defaultRoleId();
+                    if ($roleId) {
+                        $local->roles()->sync([$roleId]);
+                    }
                 }
                 $this->syncEmployeeUnit($local, $remote);
                 return true;
@@ -318,7 +330,7 @@ class SsoSyncCommand extends Command
             $attributes['password'] = $attributes['password'] ?? bcrypt(Str::random(32));
             $local = User::create($attributes);
 
-            $roleId ??= $this->resolveLocalRoleId(null, null);
+            $roleId = $this->defaultRoleId();
             if ($roleId) {
                 $local->roles()->sync([$roleId]);
             }
@@ -339,8 +351,12 @@ class SsoSyncCommand extends Command
                 $local->saveQuietly();
             }
 
-            if ($roleId) {
-                $local->roles()->sync([$roleId]);
+            // Role TIDAK diubah dari SSO: role dikelola lokal oleh Agenda.
+            if ($local->roles()->doesntExist()) {
+                $roleId = $this->defaultRoleId();
+                if ($roleId) {
+                    $local->roles()->sync([$roleId]);
+                }
             }
         }
 
@@ -373,12 +389,13 @@ class SsoSyncCommand extends Command
         $employee = $user->employee;
         if (! $employee) {
             // employees: nip, full_name, job_position, structural_role, profession, unit_id semua NOT NULL.
+            // Role SSO tidak dipakai di sini: role & jabatan dikelola lokal oleh Agenda.
             Employee::create([
                 'user_id' => $user->id,
                 'nip' => $remote['nik'] ?? ('SSO' . $user->id),
                 'full_name' => $user->name,
-                'job_position' => $remote['role']['display_name'] ?? $remote['role']['name'] ?? '-',
-                'structural_role' => $remote['role']['name'] ?? '-',
+                'job_position' => '-',
+                'structural_role' => '-',
                 'profession' => '-',
                 'unit_id' => $unit->id,
             ]);
@@ -389,21 +406,6 @@ class SsoSyncCommand extends Command
         if ((int) $employee->unit_id !== (int) $unit->id) {
             $employee->forceFill(['unit_id' => $unit->id])->saveQuietly();
         }
-    }
-
-    protected function mapRoleForSso(?string $localRoleName): ?string
-    {
-        if (! $localRoleName || trim($localRoleName) === '') {
-            return $this->defaultRoleName();
-        }
-
-        $needle = strtolower(trim($localRoleName));
-
-        return match (true) {
-            in_array($needle, self::SSO_ROLE_NAMES, true) => $needle,
-            $needle === 'superadmin' => 'admin',
-            default => $this->defaultRoleName(),
-        };
     }
 
     protected function mapOrganizationUnitForSso(?string $localUnitName): ?string
@@ -421,38 +423,21 @@ class SsoSyncCommand extends Command
         return in_array($needle, self::SSO_UNIT_IDENTIFIERS, true) ? $needle : null;
     }
 
-    protected function resolveLocalRoleId(?string $remoteRoleName, $currentRoleId = null): ?int
+    /**
+     * Role default lokal untuk user baru hasil pull dari SSO.
+     * Role user lama tidak pernah diubah oleh sinkronisasi.
+     */
+    protected function defaultRoleId(): ?int
     {
-        $candidates = [];
-
-        if (is_string($remoteRoleName) && trim($remoteRoleName) !== '') {
-            $candidates[] = trim($remoteRoleName);
-            // Alias SSO -> Agenda: user biasa mendapat Staff.
-            if (strtolower(trim($remoteRoleName)) === 'user') {
-                $candidates[] = Role::SYSTEM_STAFF;
-            }
-            $candidates[] = $this->defaultRoleName();
-        }
-
-        foreach (array_unique(array_filter($candidates)) as $name) {
-            $role = Role::whereRaw('LOWER(name) = ?', [strtolower((string) $name)])->first();
-            if ($role) {
-                return (int) $role->id;
-            }
-        }
-
-        if ($currentRoleId) {
-            return (int) $currentRoleId;
-        }
-
         $default = $this->defaultRoleName();
-        if ($default) {
-            $role = Role::whereRaw('LOWER(name) = ?', [strtolower($default)])->first();
 
-            return $role?->id;
+        if (! $default) {
+            return null;
         }
 
-        return null;
+        $role = Role::whereRaw('LOWER(name) = ?', [strtolower($default)])->first();
+
+        return $role?->id;
     }
 
     protected function defaultRoleName(): ?string

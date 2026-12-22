@@ -80,7 +80,14 @@ class SsoController extends Controller
                 $attributes['password'] = $ssoPassword;
             }
 
-            $roleId = $this->resolveLocalRoleId($ssoUserData['role']['name'] ?? null, $user?->roles->first()?->id);
+            // Role TIDAK diambil dari SSO: role dikelola lokal oleh Agenda.
+            // User baru mendapat role default lokal; user lama mempertahankan role-nya.
+            if (! $user) {
+                $defaultRoleId = $this->defaultRoleId();
+                if ($defaultRoleId) {
+                    $attributes['role_id'] = $defaultRoleId;
+                }
+            }
 
             if ($user) {
                 if ($user->trashed()) {
@@ -92,8 +99,12 @@ class SsoController extends Controller
                 $user = User::create($attributes);
             }
 
-            if ($roleId) {
-                $user->roles()->sync([$roleId]);
+            // User lama: role dipertahankan. User baru / tanpa role: role default lokal.
+            if ($user->roles()->doesntExist()) {
+                $defaultRoleId = $this->defaultRoleId();
+                if ($defaultRoleId) {
+                    $user->roles()->sync([$defaultRoleId]);
+                }
             }
 
             $this->syncEmployeeUnit($user, $ssoUserData);
@@ -156,8 +167,8 @@ class SsoController extends Controller
                 'user_id' => $user->id,
                 'nip' => $ssoUserData['nik'] ?? ('SSO' . $user->id),
                 'full_name' => $user->name,
-                'job_position' => $ssoUserData['role']['display_name'] ?? $ssoUserData['role']['name'] ?? '-',
-                'structural_role' => $ssoUserData['role']['name'] ?? '-',
+                'job_position' => '-',
+                'structural_role' => '-',
                 'profession' => '-',
                 'unit_id' => $unit->id,
             ]);
@@ -170,37 +181,18 @@ class SsoController extends Controller
         }
     }
 
-    protected function resolveLocalRoleId(?string $remoteRoleName, $currentRoleId = null): ?int
+    /**
+     * Role default lokal untuk user baru hasil login SSO.
+     * Role user lama tidak pernah diubah oleh login SSO.
+     */
+    protected function defaultRoleId(): ?int
     {
-        $candidates = [];
-
-        if (is_string($remoteRoleName) && trim($remoteRoleName) !== '') {
-            $candidates[] = trim($remoteRoleName);
-            if (strtolower(trim($remoteRoleName)) === 'user') {
-                $candidates[] = Role::SYSTEM_STAFF;
-            }
-            $default = config('services.sso.default_role');
-            if (is_string($default) && trim($default) !== '') {
-                $candidates[] = trim($default);
-            }
-        }
-
-        foreach (array_unique(array_filter($candidates)) as $name) {
-            $role = Role::whereRaw('LOWER(name) = ?', [strtolower((string) $name)])->first();
-            if ($role) {
-                return (int) $role->id;
-            }
-        }
-
-        if ($currentRoleId) {
-            return (int) $currentRoleId;
-        }
-
         $default = config('services.sso.default_role');
-        if (is_string($default) && trim($default) !== '') {
-            return Role::whereRaw('LOWER(name) = ?', [strtolower(trim($default))])->value('id');
+
+        if (! is_string($default) || trim($default) === '') {
+            return null;
         }
 
-        return null;
+        return Role::whereRaw('LOWER(name) = ?', [strtolower(trim($default))])->value('id');
     }
 }

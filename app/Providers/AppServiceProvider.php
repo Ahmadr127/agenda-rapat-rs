@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
         if (env('FORCE_HTTPS', false)) {
             URL::forceScheme('https');
         }
+
+        // Password minimum 6 karakter (selaras dengan main-sso POST /api/sync/password).
+        Password::defaults(fn () => Password::min(6));
 
         // Gate didaftarkan dari katalog permission (identifier teknis).
         // Role apa pun yang memegang permission tersebut lolos — tidak ada

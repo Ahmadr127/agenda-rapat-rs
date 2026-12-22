@@ -19,7 +19,7 @@
                     <p class="text-white font-bold text-base">{{ $user->name }}</p>
                     <p class="text-white/70 text-sm">{{ $user->email }}</p>
                     @if($user->employee?->full_name)
-                        <p class="text-white/60 text-xs mt-0.5">{{ $user->employee->full_name }} · {{ $user->employee->job_position }}</p>
+                        <p class="text-white/60 text-xs mt-0.5">{{ $user->employee->full_name }} Â· {{ $user->employee->job_position }}</p>
                     @endif
                 </div>
             </div>
@@ -48,7 +48,7 @@
                                 name="password"
                                 required
                                 autocomplete="new-password"
-                                placeholder="Minimal 8 karakter"
+                                placeholder="Minimal 6 karakter"
                                 class="block w-full px-4 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition @error('password') border-rose-400 bg-rose-50 @enderror"
                             />
                         </div>

@@ -77,5 +77,11 @@
                 >Tersimpan!</p>
             @endif
         </div>
+
+        <p class="text-xs text-gray-400 leading-relaxed">
+            Password dikelola di <strong>Main SSO</strong>. Perubahan di sini diteruskan ke SSO
+            (<code class="font-mono">POST /api/sync/password</code>) lalu hash baru ditarik kembali
+            ke aplikasi ini; password lama diverifikasi oleh SSO.
+        </p>
     </form>
 </section>

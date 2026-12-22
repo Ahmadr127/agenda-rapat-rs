@@ -49,16 +49,11 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
-                            <input type="password" name="password" id="password" placeholder="Kosongkan = rsazra2026" autocomplete="new-password" class="block w-full px-4 py-3 rounded-2xl border border-gray-200 bg-gray-50/50 text-sm text-gray-900 placeholder-gray-400 transition duration-200 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
-                            @error('password') <p class="text-rose-500 text-xs font-medium mt-1.5">{{ $message }}</p> @enderror
-                        </div>
-                        <div>
-                            <label for="password_confirmation" class="block text-sm font-semibold text-gray-700 mb-2">Konfirmasi Password</label>
-                            <input type="password" name="password_confirmation" id="password_confirmation" placeholder="Ulangi password" autocomplete="new-password" class="block w-full px-4 py-3 rounded-2xl border border-gray-200 bg-gray-50/50 text-sm text-gray-900 placeholder-gray-400 transition duration-200 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
-                        </div>
+                    <div class="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800 leading-relaxed">
+                        <strong>Password dikelola di Main SSO.</strong> Tidak ada field password di form ini (K2).
+                        Setelah akun tertaut ke SSO (<code class="font-mono">sso_id</code> terisi lewat
+                        <code class="font-mono">sso:sync</code>), admin dapat menetapkan password awal lewat aksi
+                        <em>Ganti Password</em> di daftar akun.
                     </div>
 
                     <div>

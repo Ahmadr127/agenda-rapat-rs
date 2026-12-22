@@ -57,18 +57,18 @@ class UserAccountTest extends TestCase
             'name' => 'Akun Baru',
             'username' => 'akun.baru',
             'email' => 'akun.baru@rsazra.co.id',
-            'password' => 'secret123',
-            'password_confirmation' => 'secret123',
         ]);
 
         $response->assertRedirect(route('admin.users.index'));
 
         $user = User::where('username', 'akun.baru')->firstOrFail();
-        $this->assertTrue(Hash::check('secret123', $user->password));
+        // K2: password tidak lagi ditetapkan lokal; hash acak tidak bisa dipakai login.
+        $this->assertFalse(Hash::check('rsazra2026', $user->password));
+        $this->assertFalse(Hash::check('secret123', $user->password));
         $this->assertSame($user->id, $employee->refresh()->user_id);
     }
 
-    public function test_create_uses_default_password_when_empty(): void
+    public function test_create_does_not_use_default_password(): void
     {
         $manager = $this->createManager();
         $employee = $this->createPlainEmployee();
@@ -81,7 +81,51 @@ class UserAccountTest extends TestCase
         ])->assertRedirect(route('admin.users.index'));
 
         $user = User::where('username', 'akun.default')->firstOrFail();
-        $this->assertTrue(Hash::check('rsazra2026', $user->password));
+        $this->assertFalse(Hash::check('rsazra2026', $user->password));
+        $this->assertNotNull($user->password);
+    }
+
+    public function test_admin_reset_password_requires_sso_link(): void
+    {
+        $manager = $this->createManager();
+        $user = User::factory()->create(['sso_id' => null]);
+
+        $this->actingAs($manager)
+            ->from(route('admin.users.change-password', $user))
+            ->put(route('admin.users.update-password', $user), [
+                'password' => 'password-baru-123',
+                'password_confirmation' => 'password-baru-123',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->assertFalse(Hash::check('password-baru-123', $user->refresh()->password));
+    }
+
+    public function test_admin_reset_password_goes_through_sso(): void
+    {
+        $manager = $this->createManager();
+        $user = User::factory()->create(['sso_id' => 4242, 'sso_sync_version' => 1]);
+
+        $ssoHash = Hash::make('password-baru-123');
+
+        \Illuminate\Support\Facades\Http::fake([
+            '*/oauth/token' => \Illuminate\Support\Facades\Http::response(['access_token' => 'tok', 'expires_in' => 3600], 200),
+            '*/api/sync/password/reset' => \Illuminate\Support\Facades\Http::response([
+                'status' => 'success',
+                'data' => ['sso_id' => 4242, 'sync_version' => 7, 'password' => $ssoHash],
+            ], 200),
+        ]);
+
+        $this->actingAs($manager)
+            ->put(route('admin.users.update-password', $user), [
+                'password' => 'password-baru-123',
+                'password_confirmation' => 'password-baru-123',
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('password-baru-123', $user->password));
+        $this->assertSame(7, $user->sso_sync_version);
     }
 
     public function test_cannot_create_second_account_for_same_employee(): void

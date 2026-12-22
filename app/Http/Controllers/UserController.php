@@ -7,19 +7,24 @@ use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\SignatureStorageService;
+use App\Services\SsoPasswordService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    public function __construct(protected SsoPasswordService $passwords)
+    {
+    }
+
     public function index(Request $request)
     {
         Gate::authorize('viewAny', User::class);
@@ -80,7 +85,6 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'lowercase', 'max:255', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($trashedUser?->id)],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($trashedUser?->id)],
-            'password' => ['nullable', 'confirmed', Password::min(6)],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
             'signature' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
@@ -99,11 +103,14 @@ class UserController extends Controller
         }
 
         DB::transaction(function () use ($validated, $employee, $request, $signatures, $trashedUser) {
+            // Password TIDAK di-hash lokal (K2): SSO = source of truth password.
+            // Hash acak tidak dapat dipakai login; password awal diatur admin lewat
+            // reset password SSO setelah akun tertaut (sso_id terisi).
             $data = [
                 'name' => $validated['name'],
                 'username' => $validated['username'],
                 'email' => $validated['email'],
-                'password' => Hash::make($validated['password'] ?? ($trashedUser ? \Illuminate\Support\Str::random(32) : 'rsazra2026')),
+                'password' => Str::random(48),
                 'signature_path' => $signatures->resolveOfficialSignature($request, $trashedUser?->signature_path, 'user-signatures'),
             ];
 
@@ -203,15 +210,29 @@ class UserController extends Controller
         Gate::authorize('update', $user);
 
         $request->validate([
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ], [
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password baru tidak sama.',
         ]);
 
-        $user->update([
-            'password' => Hash::make($request->input('password')),
-        ]);
+        // Reset password admin diproses di SSO (K2) lewat POST /api/sync/password/reset.
+        // Butuh flag `can_reset_passwords` aktif pada client ini di Main SSO.
+        $result = $this->passwords->reset($user, $request->input('password'));
+
+        if (! $result['ok']) {
+            $errors = $result['errors'] ?? [];
+
+            if (empty($errors)) {
+                $errors = ['password' => [$result['message'] ?? 'Gagal reset password.']];
+            }
+
+            return back()->withInput()->withErrors($errors);
+        }
 
         return redirect()
             ->route('admin.users.index')
-            ->with('success', "Password akun \"{$user->name}\" berhasil diubah.");
+            ->with('success', "Password akun \"{$user->name}\" berhasil direset di SSO.");
     }
 }
